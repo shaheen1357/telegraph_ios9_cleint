@@ -1,0 +1,9 @@
+Package: com.shehin.telegraph
+Name: Telegraph
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Telegram for iPad 2 — browse channels, download a file, play it locally (iOS 9, via tg-relay)
+Maintainer: Shehin
+Author: Shehin
+Section: Applications
+Depends: firmware (>= 9.0)

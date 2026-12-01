@@ -1,0 +1,52 @@
+# Build the Telegraph .deb for the jailbroken iPad 2 (armv7 / iOS 9) on CI.
+# Same rails as glass-music's ios9 target: Theos on ubuntu-22.04, install with
+# THEOS unset so the installer populates ~/theos itself.
+
+name: build
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync perl curl git unzip
+
+      - name: Install Theos
+        run: |
+          # Do NOT pre-set THEOS; the installer populates ~/theos itself.
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Show what Theos gave us
+        run: |
+          export THEOS=$HOME/theos
+          echo "---- makefiles present? ----"
+          ls "$THEOS/makefiles/common.mk" && echo OK || echo "MISSING — install still broken"
+          echo "---- SDKs ----"
+          ls -1 "$THEOS/sdks" 2>/dev/null || echo "(no sdks dir)"
+          echo "---- toolchain ----"
+          ls -1 "$THEOS/toolchain" 2>/dev/null || echo "(no toolchain dir)"
+
+      - name: Build Telegraph (armv7)
+        run: |
+          export THEOS=$HOME/theos
+          make clean package FINALPACKAGE=1 2>&1 | tee build.log
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Telegraph
+          path: |
+            packages/*.deb
+            build.log
+          if-no-files-found: warn

@@ -1,0 +1,23 @@
+#import <Foundation/Foundation.h>
+@class TGRelayClient;
+
+extern NSString *const TGConfigChanged;
+
+// The one hub: owns the relay client and remembers the connection across launches.
+@interface TGApp : NSObject
+
++ (instancetype)shared;
+
+@property (nonatomic, strong, readonly) TGRelayClient *client;   // nil until configured
+@property (nonatomic, readonly) BOOL isConfigured;
+@property (nonatomic, copy, readonly) NSString *baseURLString;
+@property (nonatomic, copy, readonly) NSString *token;
+
+// Sensible defaults for the connect screen, so there's no typing on a glass keyboard.
+@property (nonatomic, readonly) NSString *suggestedBaseURL;
+
+- (void)start;
+- (void)configureWithBaseURL:(NSString *)urlString token:(NSString *)token;
+- (void)signOut;
+
+@end

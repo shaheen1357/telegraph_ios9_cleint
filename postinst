@@ -1,0 +1,4 @@
+#!/bin/sh
+# Register the freshly-installed app with SpringBoard so its icon appears.
+uicache
+exit 0
