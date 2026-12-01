@@ -23,15 +23,21 @@
 
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self.tableView reloadData]; }
 
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 2; }
+// 0 Relay (Address, Connection) · 1 Storage (handoff toggle) · 2 Disconnect
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 2 : 1; }
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return s == 0 ? @"Relay" : nil;
+    if (s == 0) return @"Relay";
+    if (s == 1) return @"Storage";
+    return nil;
 }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 1) return @"Downloads are saved on the iPad under the app's Documents/Downloads. "
-                        "Disconnecting forgets the relay address and token; it leaves downloaded files alone.";
+    if (s == 1) return @"When a file is opened in VLC or Books, that app keeps its own copy, so "
+                       "Telegraph removes its — otherwise a 16 GB iPad ends up carrying two of "
+                       "everything. Turn this off to keep both.";
+    if (s == 2) return @"Downloads live on the iPad under the app's Documents/Downloads. "
+                       "Disconnecting forgets the relay address and token; it leaves files alone.";
     return nil;
 }
 
@@ -62,12 +68,25 @@
         cell.textLabel.text = @"Connection";
         cell.detailTextLabel.text = self.statusText;
         cell.detailTextLabel.textColor = self.statusColor;
+    } else if (ip.section == 1) {
+        cell.textLabel.text = @"Remove copy after opening";
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        UISwitch *sw = [[UISwitch alloc] init];
+        sw.on = [TGApp shared].removeAfterHandoff;
+        sw.onTintColor = [TGTheme accent];
+        [sw addTarget:self action:@selector(toggleHandoff:)
+            forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = sw;
     } else {
         cell.textLabel.text = @"Disconnect";
         cell.textLabel.textColor = [TGTheme warn];
         cell.textLabel.textAlignment = NSTextAlignmentCenter;
     }
     return cell;
+}
+
+- (void)toggleHandoff:(UISwitch *)sw {
+    [TGApp shared].removeAfterHandoff = sw.on;
 }
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
@@ -80,7 +99,7 @@
             self.statusColor = e ? [TGTheme warn] : [TGTheme accent];
             [self.tableView reloadData];
         }];
-    } else if (ip.section == 1) {
+    } else if (ip.section == 2) {
         UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Disconnect"
             message:@"Forget the relay address and token? Downloaded files stay on the iPad."
             preferredStyle:UIAlertControllerStyleAlert];

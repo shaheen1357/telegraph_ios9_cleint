@@ -5,6 +5,7 @@ NSString *const TGConfigChanged = @"TGConfigChanged";
 
 static NSString *const kBaseURL = @"tg.baseURL";
 static NSString *const kToken   = @"tg.token";
+static NSString *const kRmHandoff = @"tg.removeAfterHandoff";
 
 @interface TGApp ()
 @property (nonatomic, strong) TGRelayClient *client;
@@ -22,6 +23,17 @@ static NSString *const kToken   = @"tg.token";
 }
 
 - (NSString *)suggestedBaseURL { return @"https://glassstream.duckdns.org/tg"; }
+
+- (BOOL)removeAfterHandoff {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    if ([d objectForKey:kRmHandoff] == nil) return YES;   // default: lean, one copy
+    return [d boolForKey:kRmHandoff];
+}
+- (void)setRemoveAfterHandoff:(BOOL)v {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [d setBool:v forKey:kRmHandoff];
+    [d synchronize];
+}
 
 - (BOOL)isConfigured { return self.client != nil; }
 

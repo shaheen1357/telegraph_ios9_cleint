@@ -2,12 +2,13 @@
 #import "TGDownloadManager.h"
 #import "TGFile.h"
 #import "TGTheme.h"
-#import <AVKit/AVKit.h>
-#import <AVFoundation/AVFoundation.h>
+#import "TGApp.h"
 
-@interface TGDownloadsViewController ()
+@interface TGDownloadsViewController () <UIDocumentInteractionControllerDelegate>
 @property (nonatomic, strong) NSArray<NSDictionary *> *active;  // {name, received, total}
 @property (nonatomic, strong) NSArray<NSURL *> *local;          // files on device
+@property (nonatomic, strong) UIDocumentInteractionController *docController;
+@property (nonatomic, strong) NSURL *pendingHandoff;
 @end
 
 @implementation TGDownloadsViewController
@@ -136,16 +137,72 @@
     [t deselectRowAtIndexPath:ip animated:YES];
     if (ip.section != 1) return;
     NSURL *u = self.local[ip.row];
-    [self play:u];
+    UITableViewCell *cell = [t cellForRowAtIndexPath:ip];
+    [self handOff:u fromView:(cell ? cell : self.view)];
 }
 
-- (void)play:(NSURL *)fileURL {
-    NSError *e = nil;
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:&e];
-    [[AVAudioSession sharedInstance] setActive:YES error:&e];
-    AVPlayerViewController *pc = [[AVPlayerViewController alloc] init];
-    pc.player = [AVPlayer playerWithURL:fileURL];
-    [self presentViewController:pc animated:YES completion:^{ [pc.player play]; }];
+// Telegraph doesn't play video itself — it hands the file to whatever opens it
+// (VLC for video, Books for epub/pdf). iOS copies it into that app; once that's
+// done we drop our own copy so a 16 GB iPad doesn't carry two of everything.
+- (void)handOff:(NSURL *)fileURL fromView:(UIView *)anchor {
+    self.pendingHandoff = fileURL;
+    self.docController = [UIDocumentInteractionController interactionControllerWithURL:fileURL];
+    self.docController.delegate = self;
+    BOOL shown = [self.docController presentOpenInMenuFromRect:anchor.bounds
+                                                        inView:anchor animated:YES];
+    if (!shown) {
+        self.pendingHandoff = nil;
+        [self alert:@"No app to open this"
+            message:@"Nothing on the iPad offered to open this file. Install VLC for video, or use Books for epub/pdf."];
+    }
+}
+
+static NSString *TGAppName(NSString *bundleId) {
+    NSString *b = bundleId.lowercaseString ?: @"";
+    if ([b containsString:@"vlc"]) return @"VLC";
+    if ([b containsString:@"ibooks"] || [b containsString:@"book"]) return @"Books";
+    return @"the other app";
+}
+
+- (void)documentInteractionController:(UIDocumentInteractionController *)controller
+           didEndSendingToApplication:(NSString *)application {
+    // the target app now holds its own copy — drop ours if the user keeps it lean
+    if ([TGApp shared].removeAfterHandoff && self.pendingHandoff) {
+        [[TGDownloadManager shared] removeLocalFile:self.pendingHandoff];
+        [self refresh];
+        [self toast:[NSString stringWithFormat:@"Opened in %@ · removed the local copy",
+            TGAppName(application)]];
+    }
+    self.pendingHandoff = nil;
+}
+
+- (void)alert:(NSString *)title message:(NSString *)msg {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:msg
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)toast:(NSString *)msg {
+    UILabel *l = [[UILabel alloc] init];
+    l.text = msg; l.textColor = [TGTheme text]; l.font = [UIFont systemFontOfSize:13];
+    l.numberOfLines = 0; l.textAlignment = NSTextAlignmentCenter;
+    l.backgroundColor = [TGTheme card];
+    l.layer.cornerRadius = 10; l.layer.masksToBounds = YES;
+    l.layer.borderWidth = 1; l.layer.borderColor = [TGTheme line].CGColor;
+    l.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:l];
+    [NSLayoutConstraint activateConstraints:@[
+        [l.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [l.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+        [l.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-26],
+        [l.heightAnchor constraintGreaterThanOrEqualToConstant:42],
+    ]];
+    l.alpha = 0;
+    [UIView animateWithDuration:0.25 animations:^{ l.alpha = 1; } completion:^(BOOL x){
+        [UIView animateWithDuration:0.3 delay:2.4 options:0 animations:^{ l.alpha = 0; }
+            completion:^(BOOL y){ [l removeFromSuperview]; }];
+    }];
 }
 
 #pragma mark - delete

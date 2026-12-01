@@ -16,6 +16,10 @@ extern NSString *const TGConfigChanged;
 // Sensible defaults for the connect screen, so there's no typing on a glass keyboard.
 @property (nonatomic, readonly) NSString *suggestedBaseURL;
 
+// After a file is handed off to another app (VLC, Books), drop Telegraph's own
+// copy so a 16 GB iPad doesn't carry two of everything. Default YES.
+@property (nonatomic) BOOL removeAfterHandoff;
+
 - (void)start;
 - (void)configureWithBaseURL:(NSString *)urlString token:(NSString *)token;
 - (void)signOut;
