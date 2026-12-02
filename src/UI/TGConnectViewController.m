@@ -75,7 +75,7 @@
     self.status.textAlignment = NSTextAlignmentCenter;
 
     self.spinner = [[UIActivityIndicatorView alloc]
-        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleGray];
     self.spinner.hidesWhenStopped = YES;
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[

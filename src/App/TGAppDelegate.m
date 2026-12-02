@@ -1,6 +1,6 @@
 #import "TGAppDelegate.h"
 #import "TGApp.h"
-#import "TGRootViewController.h"
+#import "TGSplitRootViewController.h"
 #import "TGDownloadManager.h"
 
 @implementation TGAppDelegate
@@ -12,7 +12,7 @@
     [TGDownloadManager shared];   // adopt any in-flight background downloads
 
     self.window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
-    self.window.rootViewController = [[TGRootViewController alloc] init];
+    self.window.rootViewController = [[TGSplitRootViewController alloc] init];
     [self.window makeKeyAndVisible];
     return YES;
 }

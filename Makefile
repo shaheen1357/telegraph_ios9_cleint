@@ -15,7 +15,7 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = Telegraph
 
 Telegraph_FILES = main.m $(shell find src -name '*.m')
-Telegraph_FRAMEWORKS = UIKit CoreGraphics QuartzCore Foundation AVFoundation AVKit CoreMedia
+Telegraph_FRAMEWORKS = UIKit CoreGraphics QuartzCore Foundation ImageIO MobileCoreServices
 Telegraph_CFLAGS = -fobjc-arc $(addprefix -I,$(shell find src -type d))
 
 include $(THEOS_MAKE_PATH)/application.mk

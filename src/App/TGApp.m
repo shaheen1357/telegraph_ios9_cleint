@@ -2,6 +2,7 @@
 #import "TGRelayClient.h"
 
 NSString *const TGConfigChanged = @"TGConfigChanged";
+NSString *const TGOpenChatRequest = @"TGOpenChatRequest";
 
 static NSString *const kBaseURL = @"tg.baseURL";
 static NSString *const kToken   = @"tg.token";

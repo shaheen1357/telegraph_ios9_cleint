@@ -1,6 +1,7 @@
 #import "TGRelayClient.h"
 #import "TGChat.h"
 #import "TGFile.h"
+#import "TGMessage.h"
 
 @interface TGRelayClient ()
 @property (nonatomic, strong) NSURL *baseURL;
@@ -105,8 +106,35 @@
                    [NSURLQueryItem queryItemWithName:@"limit" value:@(limit).stringValue]];
     [self getPath:@"messages" query:q done:^(id json, NSError *e) {
         if (e) { if (done) done(nil, e); return; }
-        if (done) done([json isKindOfClass:[NSArray class]] ? json : @[], nil);
+        if (done) done([TGMessage fromArray:json], nil);
     }];
+}
+
+- (void)search:(NSString *)q chat:(long long)chat filesOnly:(BOOL)filesOnly
+         limit:(NSInteger)limit done:(TGArrayBlock)done {
+    NSMutableArray *items = [@[[NSURLQueryItem queryItemWithName:@"q" value:q ?: @""],
+                              [NSURLQueryItem queryItemWithName:@"limit" value:@(limit).stringValue]] mutableCopy];
+    if (chat) [items addObject:[NSURLQueryItem queryItemWithName:@"chat" value:@(chat).stringValue]];
+    if (filesOnly) [items addObject:[NSURLQueryItem queryItemWithName:@"files_only" value:@"1"]];
+    [self getPath:@"search" query:items done:^(id json, NSError *e) {
+        if (e) { if (done) done(nil, e); return; }
+        if (done) done([TGMessage fromArray:json], nil);
+    }];
+}
+
+- (void)photoForChat:(long long)chat msg:(long long)msg done:(TGDataBlock)done {
+    NSArray *q = @[[NSURLQueryItem queryItemWithName:@"chat" value:@(chat).stringValue],
+                   [NSURLQueryItem queryItemWithName:@"msg" value:@(msg).stringValue]];
+    NSMutableURLRequest *r = [self requestForPath:@"file" query:q];
+    if (!r) { if (done) done(nil, [self err:@"bad url"]); return; }
+    NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithRequest:r
+        completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
+        NSInteger code = [resp isKindOfClass:[NSHTTPURLResponse class]]
+            ? [(NSHTTPURLResponse *)resp statusCode] : 0;
+        NSData *out = (!error && code >= 200 && code < 300) ? data : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{ if (done) done(out, error); });
+    }];
+    [t resume];
 }
 
 - (void)sendToChat:(long long)chat text:(NSString *)text done:(TGErrorBlock)done {
@@ -131,6 +159,94 @@
         dispatch_async(dispatch_get_main_queue(), ^{ if (done) done(outErr); });
     }];
     [t resume];
+}
+
+- (void)pressChat:(long long)chat msg:(long long)msg
+              row:(NSInteger)row col:(NSInteger)col done:(TGDictBlock)done {
+    NSURL *u = [self.baseURL URLByAppendingPathComponent:@"press"];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:u];
+    r.HTTPMethod = @"POST";
+    r.timeoutInterval = 60;
+    [r setValue:[@"Bearer " stringByAppendingString:self.token ?: @""]
+       forHTTPHeaderField:@"Authorization"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    NSDictionary *body = @{ @"chat": @(chat), @"msg": @(msg), @"row": @(row), @"col": @(col) };
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+    __weak typeof(self) ws = self;
+    NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithRequest:r
+        completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
+        id json = nil; NSError *outErr = error;
+        NSInteger code = [resp isKindOfClass:[NSHTTPURLResponse class]]
+            ? [(NSHTTPURLResponse *)resp statusCode] : 0;
+        if (!error && code >= 200 && code < 300 && data) {
+            json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        } else if (!error) {
+            outErr = [ws err:[NSString stringWithFormat:@"Button press failed (%ld).", (long)code]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done([json isKindOfClass:[NSDictionary class]] ? json : nil, outErr);
+        });
+    }];
+    [t resume];
+}
+
+- (void)resolveLink:(NSString *)url done:(TGDictBlock)done {
+    NSArray *q = @[[NSURLQueryItem queryItemWithName:@"url" value:url ?: @""]];
+    [self getPath:@"resolve" query:q done:^(id json, NSError *e) {
+        if (e) { if (done) done(nil, e); return; }
+        if (done) done([json isKindOfClass:[NSDictionary class]] ? json : nil, nil);
+    }];
+}
+
+- (void)meInfo:(TGDictBlock)done {
+    [self getPath:@"me" query:nil done:^(id json, NSError *e) {
+        if (e) { if (done) done(nil, e); return; }
+        if (done) done([json isKindOfClass:[NSDictionary class]] ? json : nil, nil);
+    }];
+}
+
+- (void)joinLink:(NSString *)url done:(TGDictBlock)done {
+    NSURL *u = [self.baseURL URLByAppendingPathComponent:@"join"];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:u];
+    r.HTTPMethod = @"POST";
+    r.timeoutInterval = 60;
+    [r setValue:[@"Bearer " stringByAppendingString:self.token ?: @""]
+       forHTTPHeaderField:@"Authorization"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"url": url ?: @"" } options:0 error:nil];
+    __weak typeof(self) ws = self;
+    NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithRequest:r
+        completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
+        id json = nil; NSError *outErr = error;
+        NSInteger code = [resp isKindOfClass:[NSHTTPURLResponse class]]
+            ? [(NSHTTPURLResponse *)resp statusCode] : 0;
+        if (!error && code >= 200 && code < 300 && data) {
+            json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        } else if (!error) {
+            outErr = [ws err:[NSString stringWithFormat:@"Join failed (%ld).", (long)code]];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) done([json isKindOfClass:[NSDictionary class]] ? json : nil, outErr);
+        });
+    }];
+    [t resume];
+}
+
+- (NSURLRequest *)avatarRequestForChat:(long long)chat {
+    NSArray *q = @[[NSURLQueryItem queryItemWithName:@"chat" value:@(chat).stringValue]];
+    return [self requestForPath:@"avatar" query:q];
+}
+
+- (NSURLRequest *)thumbRequestForChat:(long long)chat msg:(long long)msg {
+    NSArray *q = @[[NSURLQueryItem queryItemWithName:@"chat" value:@(chat).stringValue],
+                   [NSURLQueryItem queryItemWithName:@"msg" value:@(msg).stringValue]];
+    return [self requestForPath:@"thumb" query:q];
+}
+
+- (NSURLRequest *)fileRequestForChat:(long long)chat msg:(long long)msg {
+    NSArray *q = @[[NSURLQueryItem queryItemWithName:@"chat" value:@(chat).stringValue],
+                   [NSURLQueryItem queryItemWithName:@"msg" value:@(msg).stringValue]];
+    return [self requestForPath:@"file" query:q];
 }
 
 - (NSMutableURLRequest *)downloadRequestForChat:(long long)chat msg:(long long)msg {

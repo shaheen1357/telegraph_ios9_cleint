@@ -2,6 +2,9 @@
 @class TGRelayClient;
 
 extern NSString *const TGConfigChanged;
+// Posted when a resolved t.me link (or Saved Messages) wants to open a chat in
+// the right pane. userInfo: id (NSNumber), name (NSString), photo (NSNumber bool).
+extern NSString *const TGOpenChatRequest;
 
 // The one hub: owns the relay client and remembers the connection across launches.
 @interface TGApp : NSObject
