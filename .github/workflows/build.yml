@@ -14,6 +14,20 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # full history so the build number = commit count
+
+      - name: Stamp version
+        run: |
+          VER=$(cat VERSION 2>/dev/null || echo 0.0.0)
+          BUILD=$(git rev-list --count HEAD)
+          echo "Stamping $VER (build $BUILD)"
+          sed -i "s/^Version: .*/Version: ${VER}-${BUILD}/" control
+          sed -i "/<key>CFBundleShortVersionString<\/key>/{n;s|<string>.*</string>|<string>${VER}</string>|}" Resources/Info.plist
+          sed -i "/<key>CFBundleVersion<\/key>/{n;s|<string>.*</string>|<string>${BUILD}</string>|}" Resources/Info.plist
+          echo "--- control / Info.plist after stamp ---"
+          grep '^Version:' control
+          grep -A1 'CFBundleShortVersionString\|CFBundleVersion' Resources/Info.plist
 
       - name: System deps
         run: |

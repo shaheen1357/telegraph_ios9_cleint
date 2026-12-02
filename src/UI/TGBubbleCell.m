@@ -230,7 +230,7 @@ static TGGeom TGComputeGeom(TGMessage *m, CGFloat width) {
             bv.backgroundColor = [UIColor colorWithWhite:0 alpha:0.20];
             bv.layer.cornerRadius = 8;
             bv.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
-            bv.titleLabel.lineBreakMode = NSLineBreakModeTruncatingTail;
+            bv.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
             [bv setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
             [bv setTitle:b.text forState:UIControlStateNormal];
             bv.tag = (NSInteger)flat.count;
